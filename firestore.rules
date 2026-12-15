@@ -1,0 +1,150 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net — default deny everything not explicitly permitted below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true;
+    }
+
+    function isDocOwner(data) {
+      return isVerifiedUser()
+        && ('ownerId' in data)
+        && data.ownerId == request.auth.uid;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string
+        && slug.size() >= 1
+        && slug.size() <= 120
+        && slug.matches('^[a-z0-9-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Entity Validation Blueprints (Anti-Update-Gap & Expression-Budget Safe)
+    // Flat inline checks stay well below Firestore's 1,000-expression-per-request limit
+    // while enforcing strict schema keys, UID ownership, types, sizes, and array bounds.
+    function isValidGame(data, gameId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'slug', 'title', 'coverUrl', 'platform', 'genres',
+          'releaseYear', 'status', 'liked', 'disliked', 'overallThoughts',
+          'isFavorite', 'isSample', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'slug', 'title', 'coverUrl', 'bannerUrl', 'platform',
+          'customPlatform', 'genres', 'releaseYear', 'status', 'rating',
+          'hoursPlayed', 'dateStarted', 'dateFinished', 'liked', 'disliked',
+          'overallThoughts', 'isFavorite', 'developer', 'franchise',
+          'playthroughs', 'favoriteMoment', 'personalTags', 'replayValue',
+          'screenshots', 'categoryRatings', 'spoilers', 'isSample',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == gameId
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && isValidSlug(data.slug)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.coverUrl is string && data.coverUrl.size() <= 1000
+        && (!('bannerUrl' in data) || data.bannerUrl == null || (data.bannerUrl is string && data.bannerUrl.size() <= 1000))
+        && data.platform in ['PC', 'PlayStation', 'Xbox', 'Nintendo Switch', 'Mobile', 'Custom']
+        && (!('customPlatform' in data) || data.customPlatform == null || (data.customPlatform is string && data.customPlatform.size() <= 60))
+        && data.genres is list && data.genres.size() <= 10 && (data.genres.size() == 0 || (data.genres[0] is string && data.genres[0].size() <= 500))
+        && data.releaseYear is number && data.releaseYear >= 1970 && data.releaseYear <= 2035
+        && data.status in ['Completed', 'Playing', 'Dropped', 'Replaying']
+        && (!('rating' in data) || data.rating == null || (data.rating is number && data.rating >= 0 && data.rating <= 10))
+        && (!('hoursPlayed' in data) || data.hoursPlayed == null || (data.hoursPlayed is number && data.hoursPlayed >= 0 && data.hoursPlayed <= 100000))
+        && (!('dateStarted' in data) || data.dateStarted == null || (data.dateStarted is string && data.dateStarted.size() <= 20))
+        && (!('dateFinished' in data) || data.dateFinished == null || (data.dateFinished is string && data.dateFinished.size() <= 20))
+        && data.liked is list && data.liked.size() <= 15 && (data.liked.size() == 0 || (data.liked[0] is string && data.liked[0].size() <= 500))
+        && data.disliked is list && data.disliked.size() <= 15 && (data.disliked.size() == 0 || (data.disliked[0] is string && data.disliked[0].size() <= 500))
+        && data.overallThoughts is string && data.overallThoughts.size() <= 4000
+        && data.isFavorite is bool
+        && (!('developer' in data) || data.developer == null || (data.developer is string && data.developer.size() <= 120))
+        && (!('franchise' in data) || data.franchise == null || (data.franchise is string && data.franchise.size() <= 120))
+        && (!('playthroughs' in data) || data.playthroughs == null || (data.playthroughs is number && data.playthroughs >= 0 && data.playthroughs <= 100))
+        && (!('favoriteMoment' in data) || data.favoriteMoment == null || (data.favoriteMoment is string && data.favoriteMoment.size() <= 2000))
+        && (!('personalTags' in data) || data.personalTags == null || (data.personalTags is list && data.personalTags.size() <= 15 && (data.personalTags.size() == 0 || (data.personalTags[0] is string && data.personalTags[0].size() <= 500))))
+        && (!('replayValue' in data) || data.replayValue == null || data.replayValue in ['', 'Low', 'Medium', 'High'])
+        && (!('screenshots' in data) || data.screenshots == null || (data.screenshots is list && data.screenshots.size() <= 5 && (data.screenshots.size() == 0 || (data.screenshots[0] is string && data.screenshots[0].size() <= 1000))))
+        && (!('categoryRatings' in data) || data.categoryRatings == null || (data.categoryRatings is map && data.categoryRatings.keys().hasOnly(['story', 'gameplay', 'graphics', 'soundtrack', 'worldBuilding'])))
+        && (!('spoilers' in data) || data.spoilers == null || (data.spoilers is map && data.spoilers.keys().hasOnly(['wholeReview', 'overallThoughts', 'liked', 'disliked', 'favoriteMoment'])))
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['featuredGameId', 'ownerId', 'updatedAt'])
+        && data.keys().hasOnly(['featuredGameId', 'ownerId', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.featuredGameId is string
+        && data.featuredGameId.size() <= 128
+        && (data.featuredGameId == '' || isValidId(data.featuredGameId))
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection: /games/{gameId}
+    // Publicly readable archive; authenticated email-verified users own their entries via ownerId
+    match /games/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if true;
+
+      allow create: if isVerifiedUser()
+        && isValidId(gameId)
+        && isValidGame(incoming(), gameId);
+
+      allow update: if isDocOwner(existing())
+        && isValidId(gameId)
+        && isValidGame(incoming(), gameId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && !incoming().diff(existing()).affectedKeys().hasAny(['id', 'ownerId', 'createdAt']);
+
+      allow delete: if isDocOwner(existing()) && isValidId(gameId);
+    }
+
+    // 5. Collection: /settings/{settingId}
+    // Only the 'featured' configuration document is allowed
+    match /settings/{settingId} {
+      allow get: if settingId == 'featured';
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && settingId == 'featured'
+        && isValidSiteSettings(incoming());
+
+      allow update: if isDocOwner(existing())
+        && settingId == 'featured'
+        && isValidSiteSettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['featuredGameId', 'updatedAt']);
+
+      allow delete: if isDocOwner(existing()) && settingId == 'featured';
+    }
+  }
+}

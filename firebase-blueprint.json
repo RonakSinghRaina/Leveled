@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "Game": {
+      "title": "Game",
+      "description": "A single video game log entry with artwork, play metadata, ratings, editorial review, and spoiler settings.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Stable unique document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Authentication UID of the user who created this entry."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9-]+$",
+          "description": "URL-friendly unique slug for shareable /games/:slug pages."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Official video game title."
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Portrait cover image URL (3:4 recommended)."
+        },
+        "bannerUrl": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional wide banner artwork URL (16:9 recommended)."
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["PC", "PlayStation", "Xbox", "Nintendo Switch", "Mobile", "Custom"],
+          "description": "Primary platform where the game was played."
+        },
+        "customPlatform": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional custom platform name when platform is Custom."
+        },
+        "genres": {
+          "type": "array",
+          "description": "Bounded list of genre tags (max 10)."
+        },
+        "releaseYear": {
+          "type": "number",
+          "description": "Original release year (1970-2035)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Completed", "Playing", "Dropped", "Replaying"],
+          "description": "Current play status."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Optional manual overall score out of 10 in 0.5 increments (null when unrated)."
+        },
+        "hoursPlayed": {
+          "type": "number",
+          "description": "Optional total hours played."
+        },
+        "dateStarted": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional ISO date string YYYY-MM-DD when started."
+        },
+        "dateFinished": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional ISO date string YYYY-MM-DD when finished."
+        },
+        "liked": {
+          "type": "array",
+          "description": "Short bullet points of highlights (max 15)."
+        },
+        "disliked": {
+          "type": "array",
+          "description": "Short bullet points of criticisms (max 15)."
+        },
+        "overallThoughts": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Personal review prose paragraph(s)."
+        },
+        "isFavorite": {
+          "type": "boolean",
+          "description": "Whether this title is marked as a personal favourite."
+        },
+        "developer": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional developer or studio."
+        },
+        "franchise": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional game series or franchise."
+        },
+        "playthroughs": {
+          "type": "number",
+          "description": "Optional count of playthroughs."
+        },
+        "favoriteMoment": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Optional memorable scene, quest, or moment."
+        },
+        "personalTags": {
+          "type": "array",
+          "description": "Optional personal mood/style tags (max 15)."
+        },
+        "replayValue": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", ""],
+          "description": "Optional replayability assessment."
+        },
+        "screenshots": {
+          "type": "array",
+          "description": "Optional gallery of 0 to 5 screenshot URLs."
+        },
+        "categoryRatings": {
+          "type": "object",
+          "description": "Optional independent 0-10 (0.5 step) category ratings for story, gameplay, graphics, soundtrack, worldBuilding."
+        },
+        "spoilers": {
+          "type": "object",
+          "description": "Granular spoiler flags for wholeReview, overallThoughts, liked, disliked, and favoriteMoment."
+        },
+        "isSample": {
+          "type": "boolean",
+          "description": "Identifies removable sample/demo entries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "slug",
+        "title",
+        "coverUrl",
+        "platform",
+        "genres",
+        "releaseYear",
+        "status",
+        "liked",
+        "disliked",
+        "overallThoughts",
+        "isFavorite",
+        "isSample",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Publicly readable site-level preferences such as the chosen featured favourite game.",
+      "type": "object",
+      "properties": {
+        "featuredGameId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "ID of the pinned featured favourite game (empty string if auto-selected)."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Authentication UID of the settings owner."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of last update."
+        }
+      },
+      "required": ["featuredGameId", "ownerId", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/Game" },
+      "description": "Publicly readable collection of Leveled video game entries; writes restricted to verified authenticated owners via ownerId."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Publicly readable site configuration documents (specifically 'featured'); writes restricted to verified authenticated owners via ownerId."
+    }
+  }
+}
